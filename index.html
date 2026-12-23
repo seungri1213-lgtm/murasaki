@@ -207,6 +207,26 @@ function flow(a,b,w,h,x,y){
   return best/225<24?[bx,by]:null;
 }
 //ENDFLOW
+//STEADY
+// 防抖：手不動時濾掉晃動，手快速移動時跟得緊；單一影格的大跳動直接丟掉
+let F=null;
+function steady(raw,now){
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),palm=d(raw[0],raw[9])||1;
+  if(!F||now-F.t>300){F={t:now,x:raw.map(p=>[...p]),v:raw.map(()=>[0,0]),bad:0};return F.x}
+  const dt=Math.max(.01,(now-F.t)/1000),size=palm/(d(F.x[0],F.x[9])||1);
+  if(d(raw[9],F.x[9])>palm*1.3||size<.6||size>1.6){
+    if(++F.bad<3)return F.x;
+    F=null;return steady(raw,now);
+  }
+  F.bad=0;F.t=now;
+  const al=f=>1/(1+1/(6.283*f*dt));
+  F.x=F.x.map((p,i)=>{
+    F.v[i]=F.v[i].map((s,k)=>s+((raw[i][k]-p[k])/dt-s)*al(2));
+    const a=al(1.2+5*Math.hypot(...F.v[i])/palm);
+    return p.map((q,k)=>q+(raw[i][k]-q)*a)});
+  return F.x;
+}
+//ENDSTEADY
 //LOGIC
 const S={state:'target',target:null,locked:0,near:false,t0:0,since:[0,0],raw:[false,false],on:[false,false],chg:[0,0],bothAt:0,anchor:[0,0],pos:[0,0],dir:[0,-1],from:[0,0],hit:[0,0],charge:0,stable:0,hist:[],prev:0};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -345,12 +365,12 @@ function loop(now){
   if(!det||v.readyState<2)return;
   const W=c.width,H=c.height,t=now/1000,mir=facing==='user';
   if(v.currentTime!==last){last=v.currentTime;const r=det.detectForVideo(v,now),h=r.landmarks[0];
-    if(h){lm=h.map(p=>[(mir?1-p.x:p.x)*W,p.y*H]);world=r.worldLandmarks[0].map(p=>[p.x,p.y,p.z]);seen=now}
+    if(h){lm=steady(h.map(p=>[(mir?1-p.x:p.x)*W,p.y*H]),now);world=r.worldLandmarks[0].map(p=>[p.x,p.y,p.z]);seen=now}
     const g=grab(W,H,mir);
     if(!h&&lm){ // 偵測不到手：整隻手的點跟著指尖的影像移動
       const k=small.width/W,q=lm[S.front?12:8],d=gray&&flow(gray,g,small.width,small.height,q[0]*k,q[1]*k);
       if(d)lm=lm.map(p=>[p[0]+d[0]/k,p[1]+d[1]/k]);
-      if(now-seen>(d?2500:600))lm=world=null;
+      if(now-seen>(d?700:350))lm=world=null;
     }
     gray=g;S.lost=!h&&now-seen>400}
   const k0=1128/W,{A,B,C,H0,ra,rb,rc,tail,boom}=step(now,lm,world,W,H,tap);tap=null;sounds(ra,rb);mark.hidden=!S.target||S.state==='boom';mark.classList.toggle('on',S.near&&S.state==='purple'||S.state==='lock');
