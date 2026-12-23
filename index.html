@@ -14,6 +14,7 @@ button{font:600 17px system-ui;padding:12px 22px;margin:6px;border:0;border-radi
 #snd button{margin:0;width:64px;height:36px;padding:0;font-size:13px;background:rgba(95,40,160,.82)}
 #snd button.off{background:rgba(40,35,50,.6);color:#aaa}
 #msg{font:700 30px system-ui;letter-spacing:.3em;min-height:38px}
+#msg.ab{font-size:27px}
 #msg.tip{font:600 19px system-ui;letter-spacing:0}
 </style></head><body>
 <canvas id="c"></canvas><div id="snd"><button id="bVoice">🗣 對白</button></div><div id="mark" hidden></div>
@@ -124,7 +125,7 @@ void main(){
  float sh=boom>=0.?40.*max(0.,1.-boom/1.7):0.;p+=sh*(vec2(hs(t),hs(t+1.))*2.-1.);
  // 蓄力：鏡頭震動＋慢慢拉近；融合瞬間：衝擊波扭曲
  vec2 sp=p;if(fz>0.){vec2 m=(A+B)*.5;sp=m+(p-m)*(1.-.07*fz*fz)+7.*fz*fz*(vec2(hs(t*1.3),hs(t*1.7))*2.-1.);}
- if(fz>0.){vec2 m=(A+B)*.5,q=sp-m;float d=length(q)/(vr*2.2),w=e(d),an=-1.7*fz*w,cs=cos(an),sn=sin(an);
+ if(fz>0.){vec2 m=(A+B)*.5,q=sp-m;float d=length(q)/(vr*.95),w=e(d),an=-1.7*fz*w,cs=cos(an),sn=sin(an);
    sp=m+mat2(cs,sn,-sn,cs)*q*(1.+.32*fz*w);}
  if(fl>=0.&&fl<.7){vec2 q=p-C;float d=length(q);sp-=q/max(d,1.)*e((d-fl*1500.)/70.)*55.*(1.-fl/.7);}
  vec2 uv=sp/size;if(mir>.5)uv.x=1.-uv.x;
@@ -368,6 +369,7 @@ function loop(now){
   for(const [n,q] of Object.entries({t,ra,rb,rc,tail,boom,fz,fl,vr:(S.vr||30)*k0,mir:mir?1:0}))gl.uniform1f(U(n),q);
   gl.drawArrays(gl.TRIANGLES,0,3);
   $('msg').classList.toggle('tip',S.state==='target');
+  $('msg').classList.toggle('ab',S.state==='aim'||S.state==='fuse');
   $('msg').textContent={target:'',aim:[ra>0&&'赫',rb>0&&'蒼'].filter(Boolean).join('　'),fuse:'赫　蒼',purple:'茈',lock:'茈',fire:'茈',boom:''}[S.state]||(S.state==='target'?'攻擊目標是？點一下畫面':'');
 }
 </script></body></html>
