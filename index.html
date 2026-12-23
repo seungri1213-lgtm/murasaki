@@ -15,6 +15,7 @@ button{font:600 17px system-ui;padding:12px 22px;margin:6px;border:0;border-radi
 #snd button.off{background:rgba(40,35,50,.6);color:#aaa}
 #msg{font:700 30px system-ui;letter-spacing:.3em;min-height:38px}
 #msg.tip{font:600 19px system-ui;letter-spacing:0}
+#yt{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 8px);width:200px;height:200px;border:0;border-radius:12px;z-index:10}
 </style></head><body>
 <canvas id="c"></canvas><div id="snd"><button id="bVoice">🗣 對白</button><button id="bMusic" class="off">🎵 音樂</button></div><input id="file" type="file" accept="audio/*,video/*" hidden><div id="mark" hidden></div>
 <div id="ui"><div id="msg">開啟相機後，先點畫面指定攻擊目標</div>
@@ -90,8 +91,13 @@ async function load(blob){
   catch(e){$('msg').textContent='這個檔案讀不到聲音'}
 }
 $('bVoice').onclick=()=>{unlock();on.voice=!on.voice;if(!on.voice)hush();$('bVoice').classList.toggle('off',!on.voice)};
-$('bMusic').onclick=()=>{unlock();if(song)music(!on.music);else if(saved)load(saved);else $('file').click()};
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;unlock();await load(f);if(song){saved=f;const d=await db;if(d)d.transaction('s','readwrite').objectStore('s').put(f,'song')}};
+// 音樂：用 YouTube 官方播放器播（不把歌存進網頁）
+$('bMusic').onclick=()=>{unlock();
+  let y=$('yt');const open=!y;
+  if(open){y=document.createElement('iframe');y.id='yt';y.allow='autoplay; encrypted-media';y.referrerPolicy='strict-origin-when-cross-origin';
+    y.src='https://www.youtube.com/embed/8cazyIg6M8k?playsinline=1&autoplay=1&loop=1&playlist=8cazyIg6M8k';document.body.appendChild(y)}
+  else y.remove();
+  $('bMusic').classList.toggle('off',!open)};
 document.addEventListener('pointerdown',unlock);
 
 const FS=`#version 300 es
