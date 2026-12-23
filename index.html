@@ -287,27 +287,28 @@ function step(now,lm,w,W,H,tap){
     if(k>=1){go('purple');S.armed=false;S.oneAt=0;S.pos=[...S.anchor];S.charge=0;S.stable=0;S.hist=[]}
   }else if(S.state==='purple'){
     if(lm&&!S.had){S.pos=[...S.tipPt];S.anchor=[...S.tipPt]}S.had=!!lm;
-    S.pos=S.pos.map((p,i)=>p+(S.anchor[i]-p)*.8);
-    const open=lm&&(I||M);
+    // 兩指都收起超過 0.4 秒 → 收進手心蓄力；否則停在兩指中間
+    if(lm&&!I&&!M){if(!S.curlAt)S.curlAt=now}else if(lm)S.curlAt=0;
+    const inPalm=lm&&S.curlAt&&now-S.curlAt>400;
+    const goal=inPalm?[0,1].map(i=>[0,5,9,13,17].reduce((s,n)=>s+lm[n][i],0)/5):S.anchor;
+    S.pos=S.pos.map((p,i)=>p+(goal[i]-p)*(inPalm?.35:.8));
     // 解除術式：張開兩指或收掌之後，又變回只伸一指（持續 0.6 秒）；目標保留
     const one=lm&&I!==M;
     if(lm&&!one)S.armed=true;
     if(S.armed&&one){if(!S.oneAt)S.oneAt=now}else S.oneAt=0;
-    if(lm&&!open){S.charge=Math.min(1,S.charge+dt/1.5);S.stable=0;S.hist=[]}   // 手指收起：在指尖蓄力
-    else if(open){if(!S.stable)S.stable=now}
-    else{S.stable=0;S.hist=[]}
-    out.C=S.pos;out.rc=lm?U*(1.15+.45*S.charge):0;
+    S.charge=Math.min(1,(now-S.t0)/1200);   // 蓄力 1.2 秒，球越來越大
+    out.C=S.pos;out.rc=lm?U*(1.05+.6*S.charge):0;
     if(S.oneAt&&now-S.oneAt>600){go('aim');S.bothAt=0;S.locked=0;S.near=false;out.rc=0}
-    // 指尖方向（指根→指尖）對準目標，持續 0.1 秒就發射
-    S.near=false;
-    if(lm&&I&&M){   // 兩指伸直才能瞄準發射
-      const b=[(lm[5][0]+lm[9][0])/2,(lm[5][1]+lm[9][1])/2],tip=[(lm[8][0]+lm[12][0])/2,(lm[8][1]+lm[12][1])/2];
-      const f=[tip[0]-b[0],tip[1]-b[1]],g=[S.target[0]-tip[0],S.target[1]-tip[1]];
-      const c=(f[0]*g[0]+f[1]*g[1])/(Math.hypot(...f)*Math.hypot(...g)||1);
-      S.near=c>(S.locked?.64:.77);   // 大約朝目標方向就算（40 度內）
+    // 蓄滿之後，兩指伸直往上一抬就發射
+    S.near=S.charge>=1;   // 目標圈亮起 = 可以發射了
+    if(!S.near)S.hist=[];
+    else if(lm&&S.state==='purple'){
+      const x=(lm[8][0]+lm[12][0])/2,y=(lm[8][1]+lm[12][1])/2,palm=dist(lm[0],lm[9]);
+      S.hist=S.hist.filter(q=>now-q[0]<500);
+      const up=I&&M&&S.hist.some(q=>q[2]-y>palm*.45&&q[2]-y>Math.abs(q[1]-x));
+      S.hist.push([now,x,y]);
+      if(up){S.hit=[...S.target];S.hist=[];go('lock')}
     }
-    if(S.near&&now-S.t0>500){if(!S.locked)S.locked=now}else S.locked=0;
-    if(S.locked&&now-S.locked>100){S.hit=[...S.target];S.locked=0;go('lock')}
   }else if(S.state==='lock'){   // 目標已指定：蓄力後射出
     S.pos=S.pos.map((p,i)=>p+(S.anchor[i]-p)*.8);
     out.C=S.pos;out.rc=U*(1.4+.6*Math.min(1,el/.2));
